@@ -1,0 +1,38 @@
+name: Lint
+
+# NOTE: compliance-enforce language is TBD (P0-T07). This workflow is a Python
+# placeholder matching compliance-assess. It will be updated when the enforcer
+# language decision is finalized in Phase 0 week 3.
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: lint-enforce-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ruff:
+    name: Ruff Lint and Format Check (Python placeholder)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Run ruff lint
+        run: uv run ruff check .
+
+      - name: Run ruff format check
+        run: uv run ruff format --check .

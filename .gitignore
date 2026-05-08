@@ -1,0 +1,26 @@
+# Combined Python + Go ignore — prune to a single language after P0-T07 lock
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+coverage.xml
+.coverage
+
+# Go
+vendor/
+bin/
+*.exe
+*.test
+*.out
+
+# Common
+.DS_Store
+*.swp
