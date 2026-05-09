@@ -1,0 +1,12 @@
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\bin\Debug\net8.0\ComplianceEnforce.deps.json
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\bin\Debug\net8.0\ComplianceEnforce.dll
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\bin\Debug\net8.0\ComplianceEnforce.pdb
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.GeneratedMSBuildEditorConfig.editorconfig
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.AssemblyInfoInputs.cache
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.AssemblyInfo.cs
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.csproj.CoreCompileInputs.cache
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.sourcelink.json
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.dll
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\refint\ComplianceEnforce.dll
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ComplianceEnforce.pdb
+D:\Personal\arko-readiness-profiling\compliance-toolkit\repos\compliance-enforce\sdks\dotnet\obj\Debug\net8.0\ref\ComplianceEnforce.dll

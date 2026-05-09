@@ -1,0 +1,18 @@
+apiVersion: v2
+name: compliance-enforce
+description: Runtime sidecar for PII scrubbing, DSR, consent, retention, and bias enforcement
+type: application
+version: 0.0.1
+appVersion: "0.0.1"
+kubeVersion: ">=1.24.0-0"
+maintainers:
+  - name: Arkoinc Inc.
+    url: https://github.com/arkoinc-ca
+keywords:
+  - compliance
+  - privacy
+  - pii
+  - gdpr
+  - pipeda
+sources:
+  - https://github.com/arkoinc-ca/compliance-enforce

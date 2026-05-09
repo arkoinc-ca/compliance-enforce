@@ -1,0 +1,102 @@
+# Default values for compliance-enforce.
+# Override these values with --set or a custom values file.
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/arkoinc-ca/compliance-enforce
+  tag: "0.0.1"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8888
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: compliance-enforce.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+
+# Enforcer environment configuration
+env:
+  # URL of the compliance-assess source for policy sync (optional)
+  COMPLIANCE_ENFORCE_SOURCE_URL: ""
+  # State backend: "memory" (default, non-durable) | "redis" | "postgres"
+  COMPLIANCE_ENFORCE_STATE_BACKEND: "memory"
+  # Absolute path to the OPA binary; falls back to PATH lookup if unset
+  OPA_BINARY: ""
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: 8888
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: 8888
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+# Prometheus ServiceMonitor (requires prometheus-operator CRDs)
+serviceMonitor:
+  enabled: false
+  interval: "30s"
+  scrapeTimeout: "10s"
+  labels: {}
+  path: /metrics

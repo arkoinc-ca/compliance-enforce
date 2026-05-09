@@ -1,0 +1,29 @@
+version: "3.9"
+
+services:
+  enforce:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    ports:
+      - "8888:8888"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8888"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      COMPLIANCE_ENFORCE_URL: "http://enforce:8888"
+    depends_on:
+      enforce:
+        condition: service_healthy

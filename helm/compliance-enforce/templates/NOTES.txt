@@ -1,0 +1,21 @@
+compliance-enforce has been deployed.
+
+Service: {{ include "compliance-enforce.fullname" . }}
+Port:    {{ .Values.service.port }}
+
+To verify the deployment is healthy:
+
+  kubectl rollout status deployment/{{ include "compliance-enforce.fullname" . }} -n {{ .Release.Namespace }}
+
+To check the health endpoint (port-forward first):
+
+  kubectl port-forward svc/{{ include "compliance-enforce.fullname" . }} 8888:{{ .Values.service.port }} -n {{ .Release.Namespace }}
+  curl http://localhost:8888/healthz
+
+To view Prometheus metrics:
+
+  curl http://localhost:8888/metrics
+
+OpenAPI documentation (Swagger UI):
+
+  http://localhost:8888/docs

@@ -82,6 +82,53 @@ SDK repositories will be created under `arkoinc-ca` in Phase 5.
 
 ---
 
+## Quickstart (v0 foundation)
+
+Language decision is now locked: **Python 3.11+ asyncio + FastAPI** (see `decisions/0005-enforcer-language.md`).
+
+```bash
+pip install -e ".[dev]"
+compliance-enforce              # starts HTTP server on 0.0.0.0:8888
+
+# Or with uv:
+uv sync && uv run compliance-enforce
+```
+
+### Available endpoints (foundation)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/healthz` | Liveness probe |
+| GET | `/v1/info` | Service metadata + source URL |
+| GET | `/metrics` | Prometheus metrics |
+| GET | `/openapi.json` | OpenAPI 3.x spec |
+
+### Configuration
+
+| Env var | Default | Description |
+|---------|---------|-------------|
+| `COMPLIANCE_ENFORCE_SOURCE_URL` | GitHub URL | AGPL §13 source-link header |
+| `COMPLIANCE_ENFORCE_STATE_BACKEND` | `memory` | State backend: `memory` / `postgres` / `redis` |
+| `COMPLIANCE_ENFORCE_HOST` | `0.0.0.0` | Bind host |
+| `COMPLIANCE_ENFORCE_PORT` | `8888` | Bind port |
+
+### Export OpenAPI spec
+
+```bash
+python scripts/export_openapi.py   # writes openapi.json to repo root
+```
+
+### Running tests
+
+```bash
+pip install -e ".[dev]"
+pytest -q
+mypy src
+ruff check src tests
+```
+
+---
+
 ## License
 
 Licensed under [AGPL-3.0](LICENSE). See the "Why AGPL-3.0?" section above. Client SDKs will carry permissive licenses (Apache-2.0 or MIT).

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+
+    <PackageId>Arkoinc.ComplianceEnforce</PackageId>
+    <Version>0.0.1</Version>
+    <Authors>Arkoinc Inc.</Authors>
+    <Description>Thin client SDK for the compliance-enforce sidecar service (PII scrubbing, audit logging, DSR, consent, retention, bias evaluation, policy evaluation).</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/arkoinc-ca/compliance-enforce</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/arkoinc-ca/compliance-enforce</RepositoryUrl>
+    <PackageTags>compliance;pii;gdpr;audit;dsr;consent</PackageTags>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
