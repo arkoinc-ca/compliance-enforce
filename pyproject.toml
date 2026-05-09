@@ -8,7 +8,7 @@ version = "0.0.1"
 description = "Runtime sidecar for PII scrubbing, DSR, consent, retention, and bias enforcement"
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
