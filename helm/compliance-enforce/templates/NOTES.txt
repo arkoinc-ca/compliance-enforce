@@ -1,5 +1,11 @@
 compliance-enforce has been deployed.
 
+{{- if and (eq .Values.env.COMPLIANCE_ENFORCE_STATE_BACKEND "memory") (gt (.Values.replicaCount | int) 1) }}
+WARNING: STATE_BACKEND=memory with replicaCount={{ .Values.replicaCount }} will cause DSR/consent
+         state to diverge across pods. Set STATE_BACKEND=redis or STATE_BACKEND=postgres, or
+         reduce replicaCount to 1.
+{{- end }}
+
 Service: {{ include "compliance-enforce.fullname" . }}
 Port:    {{ .Values.service.port }}
 

@@ -31,7 +31,6 @@ import asyncio
 import json
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
@@ -50,7 +49,11 @@ router = APIRouter(prefix="/v1/policy", tags=["policy"])
 # Walk up from src/compliance_enforce/api/ → src/compliance_enforce/ → src/ → repo-root
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parents[2]  # api -> compliance_enforce -> src -> compliance-enforce
-_POLICIES_DIR = _REPO_ROOT / "policies"
+_POLICIES_DIR = (
+    Path("/app/policies")
+    if Path("/app/policies").is_dir()
+    else _REPO_ROOT / "policies"
+)
 
 
 def _policy_file(policy_name: str) -> Path:
@@ -112,38 +115,35 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
             detail=f"Policy '{policy_name}' not found at {policy_path}",
         )
 
+    query = f"data.{policy_name}.decision"
+    input_bytes = json.dumps(input_data).encode()
     try:
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as tmp:
-            json.dump(input_data, tmp)
-            tmp_path = tmp.name
-
-        query = f"data.{policy_name}.decision"
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                opa,
-                "eval",
-                "--data", str(policy_path),
-                "--input", tmp_path,
-                "--format=json",
-                query,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-        except FileNotFoundError as exc:
-            raise HTTPException(
-                status_code=503,
-                detail="OPA binary not available; install opa or set OPA_BINARY env var",
-            ) from exc
-        try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=_OPA_TIMEOUT)
-        except TimeoutError as exc:
-            proc.kill()
-            _log.warning("opa_timeout", policy=policy_name)
-            raise HTTPException(
-                status_code=502, detail="OPA evaluation timed out"
-            ) from exc
-    finally:
-        Path(tmp_path).unlink(missing_ok=True)
+        proc = await asyncio.create_subprocess_exec(
+            opa,
+            "eval",
+            "--data", str(policy_path),
+            "--stdin-input",
+            "--format=json",
+            query,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="OPA binary not available; install opa or set OPA_BINARY env var",
+        ) from exc
+    try:
+        stdout, stderr = await asyncio.wait_for(
+            proc.communicate(input=input_bytes), timeout=_OPA_TIMEOUT
+        )
+    except TimeoutError as exc:
+        proc.kill()
+        _log.warning("opa_timeout", policy=policy_name)
+        raise HTTPException(
+            status_code=502, detail="OPA evaluation timed out"
+        ) from exc
 
     if proc.returncode != 0:
         # Decode stderr (first 1 KB) so operators can diagnose policy errors.

@@ -35,6 +35,13 @@ class MemoryStateStore:
 
     Entry format: ``(value, expires_at)`` where ``expires_at`` is a monotonic
     timestamp or ``None`` for immortal entries.
+
+    .. warning:: **Single-process only.**
+        State is stored in process memory and is NOT shared across OS processes,
+        worker threads, or Kubernetes pods.  When running with more than one
+        replica or with ``WEB_CONCURRENCY > 1``, DSR and consent state will
+        diverge between instances.  Use ``STATE_BACKEND=redis`` or
+        ``STATE_BACKEND=postgres`` for multi-replica deployments.
     """
 
     def __init__(self) -> None:

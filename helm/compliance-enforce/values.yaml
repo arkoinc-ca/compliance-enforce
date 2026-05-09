@@ -1,7 +1,9 @@
 # Default values for compliance-enforce.
 # Override these values with --set or a custom values file.
 
-replicaCount: 2
+# IMPORTANT: memory state backend (default) is single-process only.
+# Do NOT increase replicaCount above 1 unless STATE_BACKEND is redis or postgres.
+replicaCount: 1
 
 image:
   repository: ghcr.io/arkoinc-ca/compliance-enforce
@@ -56,7 +58,7 @@ resources:
 
 autoscaling:
   enabled: false
-  minReplicas: 2
+  minReplicas: 1
   maxReplicas: 10
   targetCPUUtilizationPercentage: 80
 

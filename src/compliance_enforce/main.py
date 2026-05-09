@@ -1,8 +1,9 @@
 """Application factory and uvicorn entrypoint."""
 
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, MutableMapping
 from contextlib import asynccontextmanager
+from typing import Any
 
 import prometheus_client
 import structlog
@@ -49,7 +50,15 @@ _MAX_BODY_BYTES = 1_000_000
 
 
 class _BodySizeLimitMiddleware(BaseHTTPMiddleware):
-    """Reject requests whose Content-Length exceeds _MAX_BODY_BYTES with 413."""
+    """Reject requests whose body exceeds _MAX_BODY_BYTES with 413.
+
+    Fast-path: if Content-Length is present and already over the limit, reject
+    immediately without reading any bytes.
+
+    Streaming path: for chunked or header-less requests, wrap the ASGI receive
+    channel and count bytes as they arrive; reject as soon as the running total
+    exceeds the cap.
+    """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         content_length = request.headers.get("content-length")
@@ -62,7 +71,30 @@ class _BodySizeLimitMiddleware(BaseHTTPMiddleware):
                     )
             except ValueError:
                 pass
-        return await call_next(request)
+            # Content-Length is within limit — skip the streaming counter.
+            return await call_next(request)
+
+        # No Content-Length: count bytes via a receive wrapper.
+        received: list[int] = [0]
+        original_receive = request.receive
+
+        async def counting_receive() -> MutableMapping[str, Any]:
+            message = await original_receive()
+            if message.get("type") == "http.request":
+                received[0] += len(message.get("body", b""))
+                if received[0] > _MAX_BODY_BYTES:
+                    return {"type": "http.disconnect"}
+            return message
+
+        request._receive = counting_receive
+
+        response = await call_next(request)
+        if received[0] > _MAX_BODY_BYTES:
+            return StarletteResponse(
+                content="Request body too large",
+                status_code=413,
+            )
+        return response
 
 
 class _MetricsMiddleware(BaseHTTPMiddleware):

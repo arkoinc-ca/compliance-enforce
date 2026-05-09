@@ -61,6 +61,8 @@ RUN useradd --create-home --shell /bin/bash --uid 10001 appuser
 USER appuser
 WORKDIR /app
 
+COPY --chown=appuser:appuser policies/ /app/policies/
+
 LABEL org.opencontainers.image.title="compliance-enforce" \
       org.opencontainers.image.description="Runtime sidecar for PII scrubbing, DSR, consent, retention, and bias enforcement" \
       org.opencontainers.image.source="https://github.com/arkoinc-ca/compliance-enforce" \
