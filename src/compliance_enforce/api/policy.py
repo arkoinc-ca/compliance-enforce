@@ -180,6 +180,14 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
 @router.post("/evaluate", response_model=PolicyDecision)
 async def evaluate_policy(body: PolicyEvaluateRequest) -> PolicyDecision:
     """Evaluate a registered Rego policy via OPA subprocess."""
+    if os.environ.get("DEMO_MODE") == "1":
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "detail": "OPA-dependent endpoints disabled in demo mode",
+                "mode": "demo",
+            },
+        )
     try:
         return await _run_opa(body.policy, body.input)
     except HTTPException:

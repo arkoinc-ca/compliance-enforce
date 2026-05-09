@@ -1,0 +1,10 @@
+tests/
+docs/
+helm/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+dist/
