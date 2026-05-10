@@ -1,12 +1,14 @@
 name: Lint
 
-# NOTE: compliance-enforce language is TBD (P0-T07). This workflow is a Python
-# placeholder matching compliance-assess. It will be updated when the enforcer
-# language decision is finalized in Phase 0 week 3.
+# Lints compliance-enforce (Python 3.11+, FastAPI/asyncio stack).
+# Language: Python — decided in ADR 0005 (2026-05-09); enforcement via ruff + mypy strict.
 
 on:
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: lint-enforce-${{ github.ref }}
@@ -14,14 +16,14 @@ concurrency:
 
 jobs:
   ruff:
-    name: Ruff Lint and Format Check (Python placeholder)
+    name: Ruff Lint and Format Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2  # TODO(P0-08): verify SHA
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0  # TODO(P0-08): verify SHA
         with:
           python-version: "3.11"
 

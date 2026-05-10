@@ -5,15 +5,20 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from compliance_enforce.auth import verify_token
 from compliance_enforce.main import create_app
+from compliance_enforce.state import MemoryStateStore, get_state_store
+
+_PRINCIPAL = "test-api-key-fixture"
 
 
 @pytest.fixture
 def client() -> TestClient:
     """Client with scrub_pii_engines=None to simulate presidio not installed."""
     app = create_app()
-    # Simulate the lifespan result when presidio is absent.
     app.state.scrub_pii_engines = None
+    app.dependency_overrides[get_state_store] = lambda: MemoryStateStore()
+    app.dependency_overrides[verify_token] = lambda: _PRINCIPAL
     return TestClient(app)
 
 

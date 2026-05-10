@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """POST /v1/retention/check — evaluate whether a data record has exceeded its retention period.
 
 Default policy_days by data_class
@@ -14,10 +15,13 @@ Caller-supplied policy_days always overrides the lookup table.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
 import structlog
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+
+from compliance_enforce.auth import verify_token
 
 _log = structlog.get_logger("compliance_enforce.retention")
 
@@ -46,10 +50,10 @@ def _lookup_policy_days(data_class: str) -> int:
 
 
 class RetentionCheckRequest(BaseModel):
-    data_class: str
+    data_class: str = Field(max_length=64)
     created_at: datetime
-    jurisdiction: str
-    policy_days: int | None = Field(default=None, ge=1)
+    jurisdiction: str = Field(max_length=64)
+    policy_days: int | None = Field(default=None, ge=1, le=36500)
 
 
 class RetentionCheckResponse(BaseModel):
@@ -64,9 +68,13 @@ class RetentionCheckResponse(BaseModel):
 # Endpoint
 # ---------------------------------------------------------------------------
 
+PrincipalDep = Annotated[str, Depends(verify_token)]
+
 
 @router.post("/check", response_model=RetentionCheckResponse)
-async def check_retention(body: RetentionCheckRequest) -> RetentionCheckResponse:
+async def check_retention(
+    body: RetentionCheckRequest, principal: PrincipalDep
+) -> RetentionCheckResponse:
     """Determine whether a data record has exceeded its retention period."""
     if body.policy_days is not None:
         policy_days = body.policy_days

@@ -1,13 +1,16 @@
 name: Test
 
-# NOTE: compliance-enforce language is TBD (P0-T07). This workflow is a Python
-# placeholder. Update when the enforcer language decision is finalized.
+# Runs the pytest suite for compliance-enforce (Python 3.11+, FastAPI/asyncio stack).
+# Language: Python — decided in ADR 0005 (2026-05-09).
 
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: test-enforce-${{ github.ref }}
@@ -23,10 +26,10 @@ jobs:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2  # TODO(P0-08): verify SHA
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0  # TODO(P0-08): verify SHA
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -41,7 +44,7 @@ jobs:
 
       - name: Upload coverage report
         if: matrix.python-version == '3.11'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808 # v4.3.3  # TODO(P0-08): verify SHA
         with:
           name: coverage-report
           path: coverage.xml

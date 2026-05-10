@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """ASGI middleware adding AGPL §13 Source header on every response."""
 
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """API router package."""
 
 from compliance_enforce.api.audit import router as audit_router

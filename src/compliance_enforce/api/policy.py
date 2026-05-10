@@ -1,9 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """POST /v1/policy/evaluate — evaluate a named Rego policy via OPA subprocess.
 
 Policy registration
 -------------------
-Policy files live at ``policies/<name>.rego`` relative to the repository root
-(i.e. ``repos/compliance-enforce/policies/``).  The evaluated query is:
+Policy files live inside the ``compliance_enforce.policies`` package resource
+directory.  Access via ``importlib.resources.files("compliance_enforce.policies")``.
+
+The evaluated query is:
 
     data.<policy_name>.decision
 
@@ -19,49 +22,95 @@ OPA binary resolution
 1. ``OPA_BINARY`` env var (absolute path).
 2. ``opa`` on PATH (``shutil.which("opa")``).
 3. Neither → 503.
-
-Policy files are resolved relative to the directory of THIS module at import
-time, then walking up to find the ``policies/`` sibling of the repo root.  The
-resolved path is logged at startup so operators can verify it.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import importlib.resources
 import json
 import os
+import re
 import shutil
+import stat
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import structlog
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, field_validator
+
+from compliance_enforce.auth import verify_token
 
 _log = structlog.get_logger("compliance_enforce.policy")
 
 router = APIRouter(prefix="/v1/policy", tags=["policy"])
 
 # ---------------------------------------------------------------------------
-# Policy directory resolution
+# Policy directory resolution via importlib.resources
 # ---------------------------------------------------------------------------
 
-# Walk up from src/compliance_enforce/api/ → src/compliance_enforce/ → src/ → repo-root
-_HERE = Path(__file__).resolve().parent
-_REPO_ROOT = _HERE.parents[2]  # api -> compliance_enforce -> src -> compliance-enforce
-_POLICIES_DIR = (
-    Path("/app/policies")
-    if Path("/app/policies").is_dir()
-    else _REPO_ROOT / "policies"
-)
+_POLICY_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_INPUT_JSON_MAX_BYTES = 64 * 1024  # 64 KiB
+
+
+def _running_as_root() -> bool:
+    """Return True if the current process is running as root (UID 0).
+
+    Returns False on Windows where os.getuid is not available.
+    """
+    getuid = getattr(os, "getuid", None)
+    if getuid is None:
+        return False
+    return bool(getuid() == 0)
+
+
+def _get_policies_dir() -> Path:
+    """Resolve the policies directory from package resources.
+
+    Raises RuntimeError if the directory is missing or world-writable.
+    """
+    try:
+        pkg_ref = importlib.resources.files("compliance_enforce.policies")
+        policies_dir = Path(str(pkg_ref))
+    except (ModuleNotFoundError, TypeError):
+        policies_dir = None
+
+    # Fall back to repo-relative path for dev / Docker environments
+    if policies_dir is None or not policies_dir.is_dir():
+        _here = Path(__file__).resolve().parent
+        policies_dir = _here.parents[2] / "policies"
+
+    if not policies_dir.is_dir():
+        raise RuntimeError(
+            f"Policies directory not found: {policies_dir}. "
+            "Ensure compliance_enforce.policies package resource exists."
+        )
+
+    # Warn if world-writable (stat-based: checks other-write bit, not current-user access).
+    # Skipped when running as root since root can write anywhere regardless of the bit.
+    if not _running_as_root():
+        mode = policies_dir.stat().st_mode
+        if mode & stat.S_IWOTH:
+            _log.warning(
+                "policies_dir_is_world_writable",
+                path=str(policies_dir),
+                mode=oct(mode),
+            )
+
+    return policies_dir
 
 
 def _policy_file(policy_name: str) -> Path:
     """Return resolved path to the Rego file for *policy_name*."""
-    # Sanitise: only allow alphanumeric + underscore names.
-    if not all(c.isalnum() or c == "_" for c in policy_name):
-        raise ValueError(f"Invalid policy name: {policy_name!r}")
-    return _POLICIES_DIR / f"{policy_name}.rego"
+    if not _POLICY_NAME_RE.match(policy_name):
+        raise ValueError(
+            f"Invalid policy name {policy_name!r}. "
+            "Must match ^[a-z][a-z0-9_]{{0,63}}$"
+        )
+    policies_dir = _get_policies_dir()
+    return policies_dir / f"{policy_name}.rego"
 
 
 # ---------------------------------------------------------------------------
@@ -82,8 +131,16 @@ def _opa_binary() -> str | None:
 
 
 class PolicyEvaluateRequest(BaseModel):
-    policy: str
+    policy: str = Field(max_length=64)
     input: dict[str, Any]
+
+    @field_validator("input", mode="before")
+    @classmethod
+    def cap_input_size(cls, v: Any) -> Any:  # noqa: ANN401
+        serialized = json.dumps(v, default=str)
+        if len(serialized.encode()) > _INPUT_JSON_MAX_BYTES:
+            raise ValueError("input JSON exceeds 64 KiB limit")
+        return v
 
 
 class PolicyDecision(BaseModel):
@@ -112,11 +169,15 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
     if not policy_path.exists():
         raise HTTPException(
             status_code=422,
-            detail=f"Policy '{policy_name}' not found at {policy_path}",
+            detail=f"Policy '{policy_name}' not found",
         )
 
     query = f"data.{policy_name}.decision"
     input_bytes = json.dumps(input_data).encode()
+
+    # Hash input for diagnostic correlation (no PII echoed)
+    input_sha = hashlib.sha256(input_bytes).hexdigest()[:8]
+
     try:
         proc = await asyncio.create_subprocess_exec(
             opa,
@@ -135,7 +196,7 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
             detail="OPA binary not available; install opa or set OPA_BINARY env var",
         ) from exc
     try:
-        stdout, stderr = await asyncio.wait_for(
+        stdout, _stderr = await asyncio.wait_for(
             proc.communicate(input=input_bytes), timeout=_OPA_TIMEOUT
         )
     except TimeoutError as exc:
@@ -146,13 +207,14 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
         ) from exc
 
     if proc.returncode != 0:
-        # Decode stderr (first 1 KB) so operators can diagnose policy errors.
-        stderr_snippet = stderr[:1024].decode("utf-8", errors="replace")
+        # Never log OPA stderr — it may echo input fragments containing PII.
+        # Log only static diagnostic info + input hash prefix.
         _log.warning(
             "opa_nonzero_exit",
             policy=policy_name,
-            exit_code=proc.returncode,
-            stderr=stderr_snippet,
+            opa_rc=proc.returncode,
+            input_sha256_prefix=input_sha,
+            error_code="OPA_EVAL_FAILED",
         )
         raise HTTPException(status_code=502, detail="OPA evaluation failed; check server logs")
 
@@ -176,17 +238,19 @@ async def _run_opa(policy_name: str, input_data: dict[str, Any]) -> PolicyDecisi
 # Endpoint
 # ---------------------------------------------------------------------------
 
+PrincipalDep = Annotated[str, Depends(verify_token)]
+
 
 @router.post("/evaluate", response_model=PolicyDecision)
-async def evaluate_policy(body: PolicyEvaluateRequest) -> PolicyDecision:
+async def evaluate_policy(
+    body: PolicyEvaluateRequest, principal: PrincipalDep
+) -> PolicyDecision:
     """Evaluate a registered Rego policy via OPA subprocess."""
     if os.environ.get("DEMO_MODE") == "1":
+        # 503 shape: {"detail": str} — matches all other 503 emitters (see auth.py).
         raise HTTPException(
             status_code=503,
-            detail={
-                "detail": "OPA-dependent endpoints disabled in demo mode",
-                "mode": "demo",
-            },
+            detail="OPA-dependent endpoints disabled in demo mode",
         )
     try:
         return await _run_opa(body.policy, body.input)

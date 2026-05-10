@@ -5,14 +5,13 @@ from __future__ import annotations
 import shutil
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: F401  used via conftest fixture
 
+from compliance_enforce.auth import verify_token
 from compliance_enforce.main import create_app
+from compliance_enforce.state import MemoryStateStore, get_state_store
 
-
-@pytest.fixture
-def client() -> TestClient:
-    return TestClient(create_app())
+_PRINCIPAL = "test-api-key-fixture"
 
 
 class TestPolicyEvaluate:
@@ -22,7 +21,10 @@ class TestPolicyEvaluate:
         """When OPA binary is absent, endpoint must return 503."""
         monkeypatch.setenv("OPA_BINARY", "/nonexistent/opa")
         # Need a fresh client so the env is picked up at request time.
-        fresh = TestClient(create_app())
+        fresh_app = create_app()
+        fresh_app.dependency_overrides[get_state_store] = lambda: MemoryStateStore()
+        fresh_app.dependency_overrides[verify_token] = lambda: _PRINCIPAL
+        fresh = TestClient(fresh_app)
         resp = fresh.post(
             "/v1/policy/evaluate",
             json={"policy": "dsr_authorization", "input": {"role": "dpo"}},

@@ -1,6 +1,17 @@
 {
   "version": 2,
   "builds": [{ "src": "api/index.py", "use": "@vercel/python" }],
-  "routes": [{ "src": "/(.*)", "dest": "api/index.py" }],
-  "env": { "DEMO_MODE": "1", "STATE_BACKEND": "memory" }
+  "routes": [
+    {
+      "src": "/v1/(dsr|audit|consent|policy)(.*)",
+      "status": 403,
+      "dest": "/api/index.py"
+    },
+    { "src": "/(.*)", "dest": "api/index.py" }
+  ],
+  "env": {
+    "DEMO_MODE": "1",
+    "STATE_BACKEND": "memory",
+    "COMPLIANCE_ENFORCE_ENV": "production"
+  }
 }

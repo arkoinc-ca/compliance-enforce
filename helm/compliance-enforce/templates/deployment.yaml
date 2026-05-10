@@ -20,17 +20,30 @@ spec:
       labels:
         {{- include "compliance-enforce.selectorLabels" . | nindent 8 }}
     spec:
+      automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "compliance-enforce.serviceAccountName" . }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        runAsNonRoot: true
+        runAsUser: {{ .Values.podSecurityContext.runAsUser | default 65532 }}
+        fsGroup: {{ .Values.podSecurityContext.fsGroup | default 65532 }}
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: {{ .Values.podSecurityContext.runAsUser | default 65532 }}
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
@@ -52,18 +65,29 @@ spec:
             - name: OPA_BINARY
               value: {{ .Values.env.OPA_BINARY | quote }}
             {{- end }}
+            - name: COMPLIANCE_ENFORCE_ENV
+              value: {{ .Values.env.COMPLIANCE_ENFORCE_ENV | default "production" | quote }}
+            - name: COMPLIANCE_ENFORCE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auth.secretName | default (printf "%s-auth" (include "compliance-enforce.fullname" .)) }}
+                  key: {{ .Values.auth.secretKey | default "api-key" }}
+                  optional: false
           livenessProbe:
             {{- toYaml .Values.livenessProbe | nindent 12 }}
           readinessProbe:
             {{- toYaml .Values.readinessProbe | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          # readOnlyRootFilesystem requires a writable tmp dir for uvicorn worker files
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: presidio-cache
+              mountPath: /home/appuser/.cache
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: presidio-cache
           emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:

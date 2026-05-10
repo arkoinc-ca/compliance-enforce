@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "compliance-enforce"
-version = "0.0.1"
+version = "0.3.0-dev"
 description = "Runtime sidecar for PII scrubbing, DSR, consent, retention, and bias enforcement"
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -44,6 +44,9 @@ compliance-enforce = "compliance_enforce.main:run"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/compliance_enforce"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/compliance_enforce/policies" = "compliance_enforce/policies"
 
 [tool.mypy]
 python_version = "3.11"

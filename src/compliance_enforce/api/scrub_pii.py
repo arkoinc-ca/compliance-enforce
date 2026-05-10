@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """POST /v1/scrub-pii — PII detection and anonymization via Presidio.
 
 If presidio_analyzer / presidio_anonymizer are not installed the endpoint
@@ -13,16 +14,20 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from typing import Any
+from typing import Annotated, Any
 
 import structlog
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from compliance_enforce.auth import verify_token
 
 _log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["pii"])
+
+PrincipalDep = Annotated[str, Depends(verify_token)]
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +40,8 @@ class ScrubPiiRequest(BaseModel):
     language: str = "en"
     entities: list[str] | None = None
     anonymizer: str = "redact"  # "redact" | "mask" | "hash"
+    # E-M1: caller-configurable mask width; capped at len(text) defensively.
+    chars_to_mask: int = Field(default=200, ge=1, le=200_000)
 
 
 class Finding(BaseModel):
@@ -54,17 +61,30 @@ class ScrubPiiResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-def _build_operators(anonymizer_type: str, text: str) -> dict[str, Any]:
-    """Return a presidio operator config dict for the chosen anonymizer."""
+def _build_operators(
+    anonymizer_type: str, text: str, body_chars_to_mask: int = 200
+) -> dict[str, Any]:
+    """Return a presidio operator config dict for the chosen anonymizer.
+
+    E-M1: ``body_chars_to_mask`` is the caller-supplied mask width (default 200).
+    It is capped at ``len(text)`` to prevent Presidio from masking beyond the span.
+
+    E-M2: The hash anonymizer uses SHA-256 truncated to 16 hex characters (64 bits)
+    which is sufficient for non-cryptographic dedup keys while being clearly distinct
+    from content.  Full SHA-256 is overkill for a deterministic replacement label;
+    8 hex chars (32 bits) was too narrow for collision resistance.
+    """
     from presidio_anonymizer.entities import OperatorConfig  # type: ignore[import-not-found]
 
     if anonymizer_type == "mask":
-        cfg = {"masking_char": "*", "chars_to_mask": 200, "from_end": False}
+        # Cap at actual text length so the operator never exceeds the span.
+        effective_mask = min(body_chars_to_mask, max(1, len(text)))
+        cfg = {"masking_char": "*", "chars_to_mask": effective_mask, "from_end": False}
         return {"DEFAULT": OperatorConfig("mask", cfg)}
     if anonymizer_type == "hash":
-        # SHA-256 truncated to 8 hex chars, deterministic per entity span.
+        # E-M2: 16 hex chars = 64 bits — adequate for non-cryptographic dedup keys.
         def _hash_fn(x: str) -> str:  # noqa: ANN001
-            return hashlib.sha256(x.encode()).hexdigest()[:8]
+            return hashlib.sha256(x.encode()).hexdigest()[:16]
 
         return {"DEFAULT": OperatorConfig("custom", {"lambda": _hash_fn})}
     # default: redact → replace with <ENTITY_TYPE>
@@ -77,7 +97,9 @@ def _build_operators(anonymizer_type: str, text: str) -> dict[str, Any]:
 
 
 @router.post("/scrub-pii", response_model=ScrubPiiResponse)
-async def scrub_pii(request: Request, body: ScrubPiiRequest) -> ScrubPiiResponse | JSONResponse:
+async def scrub_pii(
+    request: Request, body: ScrubPiiRequest, principal: PrincipalDep
+) -> ScrubPiiResponse | JSONResponse:
     """Detect and anonymize PII in ``text``.
 
     Never logs the raw ``text`` value.  Only entity counts, language, and
@@ -112,7 +134,7 @@ async def scrub_pii(request: Request, body: ScrubPiiRequest) -> ScrubPiiResponse
 
     # Build operator config
     if body.anonymizer in ("mask", "hash"):
-        operators = _build_operators(body.anonymizer, body.text)
+        operators = _build_operators(body.anonymizer, body.text, body.chars_to_mask)
     else:
         operators = _build_operators("redact", body.text)
 

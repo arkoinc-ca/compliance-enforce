@@ -15,12 +15,22 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from compliance_enforce.auth import verify_token
 from compliance_enforce.main import create_app
+from compliance_enforce.state import MemoryStateStore, get_state_store
+
+# Must match conftest._TEST_API_KEY since the autouse monkeypatch sets this value.
+_TEST_API_KEY = "test-api-key-fixture"
 
 
 @pytest.fixture(scope="module")
 def client() -> TestClient:
-    return TestClient(create_app())
+    app = create_app()
+    # Override auth and state for a clean, self-contained smoke run.
+    store = MemoryStateStore()
+    app.dependency_overrides[get_state_store] = lambda: store
+    app.dependency_overrides[verify_token] = lambda: _TEST_API_KEY
+    return TestClient(app)
 
 
 def test_all_endpoints_smoke(client: TestClient) -> None:
@@ -30,11 +40,11 @@ def test_all_endpoints_smoke(client: TestClient) -> None:
     r = client.get("/healthz")
     assert r.status_code == 200, f"/healthz: {r.status_code} {r.text}"
 
-    # /v1/audit/event
+    # /v1/audit/event — actor must match authenticated principal (bearer token value)
     r = client.post(
         "/v1/audit/event",
         json={
-            "actor": "smoke-test",
+            "actor": _TEST_API_KEY,
             "action": "data.read",
             "resource": "record",
             "resource_id": "r-001",

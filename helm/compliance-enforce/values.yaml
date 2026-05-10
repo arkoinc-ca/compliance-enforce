@@ -7,7 +7,12 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/arkoinc-ca/compliance-enforce
-  tag: "0.0.1"
+  # E-M4 / TODO(H-27): For production deployments pin to a digest rather than a tag:
+  #   tag: ""
+  #   digest: "sha256:<full-digest-from-ghcr>"
+  # Then update deployment.yaml to use image.digest when set.
+  # Tag-only pulls are mutable and can silently change on re-pull.
+  tag: "0.3.0-dev"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -16,6 +21,7 @@ fullnameOverride: ""
 
 serviceAccount:
   create: true
+  # automountServiceAccountToken is always false (set in template).
   annotations: {}
   name: ""
 
@@ -23,15 +29,20 @@ podAnnotations: {}
 
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 10001
-  fsGroup: 10001
+  # Use distroless-compatible uid 65532 (matches runAsUser in container securityContext).
+  runAsUser: 65532
+  fsGroup: 65532
 
 securityContext:
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
   capabilities:
     drop:
       - ALL
+  seccompProfile:
+    type: RuntimeDefault
 
 service:
   type: ClusterIP
@@ -62,6 +73,28 @@ autoscaling:
   maxReplicas: 10
   targetCPUUtilizationPercentage: 80
 
+# Authentication — COMPLIANCE_ENFORCE_API_KEY is injected from a Kubernetes Secret.
+# Create the secret before deploying:
+#   kubectl create secret generic compliance-enforce-auth --from-literal=api-key=<token>
+auth:
+  # Name of the Kubernetes Secret holding the API key.
+  secretName: ""  # defaults to <release-fullname>-auth
+  # Key inside the Secret.
+  secretKey: "api-key"
+
+# NetworkPolicy (E-H6): restrict ingress to only consumer pods.
+# Set networkPolicy.enabled=true and provide a consumerSelector.
+networkPolicy:
+  enabled: false
+  # consumerSelector: label selector for pods allowed to call this service.
+  # Example: { app: my-app }
+  consumerSelector: {}
+
+# PodDisruptionBudget (E-H6): protect against voluntary disruptions.
+pdb:
+  enabled: false
+  minAvailable: 1
+
 # Enforcer environment configuration
 env:
   # URL of the compliance-assess source for policy sync (optional)
@@ -70,6 +103,8 @@ env:
   COMPLIANCE_ENFORCE_STATE_BACKEND: "memory"
   # Absolute path to the OPA binary; falls back to PATH lookup if unset
   OPA_BINARY: ""
+  # Runtime environment: "production" disables OpenAPI docs endpoints.
+  COMPLIANCE_ENFORCE_ENV: "production"
 
 livenessProbe:
   httpGet:
@@ -95,7 +130,9 @@ tolerations: []
 
 affinity: {}
 
-# Prometheus ServiceMonitor (requires prometheus-operator CRDs)
+# Prometheus ServiceMonitor (requires prometheus-operator CRDs).
+# Recommended: also set networkPolicy.enabled=true and restrict /metrics
+# to the Prometheus scraper pod via consumerSelector.
 serviceMonitor:
   enabled: false
   interval: "30s"

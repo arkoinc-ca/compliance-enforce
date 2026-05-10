@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """POST /v1/bias/four-fifths — EEOC four-fifths (80%) adverse impact rule.
 
 Pure-Python computation; no Fairlearn dependency for this v0 endpoint.
@@ -9,9 +10,13 @@ reference_group = group with the highest selection rate.
 
 from __future__ import annotations
 
+from typing import Annotated
+
 import structlog
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
+
+from compliance_enforce.auth import verify_token
 
 _log = structlog.get_logger("compliance_enforce.bias")
 
@@ -24,9 +29,9 @@ router = APIRouter(prefix="/v1/bias", tags=["bias"])
 
 
 class BiasGroup(BaseModel):
-    label: str
-    selected: int = Field(ge=0)
-    total: int = Field(ge=1)
+    label: str = Field(max_length=128)
+    selected: int = Field(ge=0, le=10**9)
+    total: int = Field(ge=1, le=10**9)
 
     @model_validator(mode="after")
     def selected_le_total(self) -> BiasGroup:
@@ -40,7 +45,7 @@ class BiasGroup(BaseModel):
 
 
 class FourFifthsRequest(BaseModel):
-    groups: list[BiasGroup] = Field(min_length=2)
+    groups: list[BiasGroup] = Field(min_length=2, max_length=1000)
 
 
 class FourFifthsResponse(BaseModel):
@@ -56,9 +61,13 @@ class FourFifthsResponse(BaseModel):
 # Endpoint
 # ---------------------------------------------------------------------------
 
+PrincipalDep = Annotated[str, Depends(verify_token)]
+
 
 @router.post("/four-fifths", response_model=FourFifthsResponse)
-async def four_fifths_check(body: FourFifthsRequest) -> FourFifthsResponse:
+async def four_fifths_check(
+    body: FourFifthsRequest, principal: PrincipalDep
+) -> FourFifthsResponse:
     """Compute EEOC four-fifths adverse impact ratio across provided groups."""
     rates = {g.label: g.selected / g.total for g in body.groups}
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Structlog configuration for compliance-enforce.
 
 Call ``configure_logging()`` once at application startup (via the app factory).

@@ -24,3 +24,5 @@ bin/
 # Common
 .DS_Store
 *.swp
+
+.vercel

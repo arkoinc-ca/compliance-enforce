@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Runtime configuration loaded from environment variables."""
 
 import os
@@ -12,5 +13,9 @@ SOURCE_URL: str = os.environ.get(
 STATE_BACKEND: str = os.environ.get("COMPLIANCE_ENFORCE_STATE_BACKEND", "memory")
 
 # Server bind address and port
-HOST: str = os.environ.get("COMPLIANCE_ENFORCE_HOST", "0.0.0.0")
+# Default to loopback — operators must explicitly set 0.0.0.0 for cluster-wide exposure.
+HOST: str = os.environ.get("COMPLIANCE_ENFORCE_HOST", "127.0.0.1")
 PORT: int = int(os.environ.get("COMPLIANCE_ENFORCE_PORT", "8888"))
+
+# Runtime environment: "development" | "production"
+ENV: str = os.environ.get("COMPLIANCE_ENFORCE_ENV", "development")

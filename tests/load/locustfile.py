@@ -155,7 +155,7 @@ class EnforceUser(HttpUser):
             "/v1/dsr/fulfill",
             json={
                 "request_id": "00000000-0000-0000-0000-000000000001",
-                "outcome": "completed",
+                "outcome": "fulfilled",
                 "notes": "Load test fulfillment",
             },
             name="/v1/dsr/fulfill",
