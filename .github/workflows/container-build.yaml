@@ -52,7 +52,7 @@ jobs:
       - name: Build and push Docker image
         id: build
         # WARNING: floating tag — TODO(P0-08): SHA needed — verify and pin before v0.3 release (H-22/H-27)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
