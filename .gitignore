@@ -24,5 +24,7 @@ bin/
 # Common
 .DS_Store
 *.swp
+*.log
+_review_logs/
 
 .vercel
