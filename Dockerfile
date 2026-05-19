@@ -8,7 +8,7 @@
 ARG INCLUDE_PII=false
 
 # TODO(P0-08): pin to digest — FROM python:3.11-slim-bookworm@sha256:<digest> AS builder
-FROM python:3.11-slim-bookworm AS builder
+FROM python:3.14-slim-bookworm AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -29,7 +29,7 @@ RUN pip install --upgrade pip build \
 
 
 # TODO(P0-08): pin to digest — FROM python:3.11-slim-bookworm@sha256:<digest> AS runtime
-FROM python:3.11-slim-bookworm AS runtime
+FROM python:3.14-slim-bookworm AS runtime
 
 ARG INCLUDE_PII=false
 
