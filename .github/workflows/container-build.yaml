@@ -41,7 +41,7 @@ jobs:
       - name: Extract Docker metadata
         id: meta
         # WARNING: floating tag — TODO(P0-08): SHA needed — verify and pin before v0.3 release (H-22/H-27)
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}${{ matrix.include_pii == 'true' && '-pii' || '' }}
           tags: |
